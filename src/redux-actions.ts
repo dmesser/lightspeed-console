@@ -10,6 +10,7 @@ export enum ActionType {
   ChatHistoryClear = 'chatHistoryClear',
   ChatHistoryPush = 'chatHistoryPush',
   ChatHistoryUpdateByID = 'chatHistoryUpdateByID',
+  ChatHistoryRemoveTool = 'chatHistoryRemoveTool',
   ChatHistoryUpdateTool = 'chatHistoryUpdateTool',
   ClearContextEvents = 'clearContextEvents',
   CloseOLS = 'closeOLS',
@@ -64,6 +65,9 @@ export const chatHistoryPush = (entry: ChatEntry) => action(ActionType.ChatHisto
 
 export const chatHistoryUpdateByID = (id: string, entry: Partial<ChatEntry>) =>
   action(ActionType.ChatHistoryUpdateByID, { entry, id });
+
+export const chatHistoryRemoveTool = (id: string, toolID: string) =>
+  action(ActionType.ChatHistoryRemoveTool, { id, toolID });
 
 export const chatHistoryUpdateTool = (id: string, toolID: string, tool: Partial<Tool>) =>
   action(ActionType.ChatHistoryUpdateTool, { id, tool, toolID });
@@ -122,6 +126,7 @@ const actions = {
   chatHistoryClear,
   chatHistoryPush,
   chatHistoryUpdateByID,
+  chatHistoryRemoveTool,
   chatHistoryUpdateTool,
   clearContextEvents,
   closeOLS,

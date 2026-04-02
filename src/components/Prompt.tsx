@@ -44,6 +44,7 @@ import {
   attachmentSet,
   chatHistoryPush,
   chatHistoryUpdateByID,
+  chatHistoryRemoveTool,
   chatHistoryUpdateTool,
   setAutoSubmit,
   setConversationID,
@@ -58,6 +59,7 @@ import AttachmentLabel from './AttachmentLabel';
 import AttachmentModal from './AttachmentModal';
 import ResourceIcon from './ResourceIcon';
 import ToolModal from './ResponseToolModal';
+import ToolApprovalDialog, { ToolApprovalRequest } from './ToolApprovalDialog';
 
 const ALERTS_ENDPOINT = '/api/prometheus/api/v1/rules?type=alert';
 const ALERTS_THANOS_ENDPOINT =
@@ -127,6 +129,7 @@ const Prompt: React.FC<PromptProps> = ({ scrollIntoView }) => {
   const [isTroubleshooting, setIsTroubleshooting] = React.useState(false);
   const [streamController, setStreamController] = React.useState(new AbortController());
   const [validated, setValidated] = React.useState<'default' | 'error'>('default');
+  const [pendingApproval, setPendingApproval] = React.useState<ToolApprovalRequest | null>(null);
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
@@ -524,6 +527,12 @@ const Prompt: React.FC<PromptProps> = ({ scrollIntoView }) => {
     );
     scrollIntoView();
 
+    let effectiveQuery = query;
+    if (isResourceContext && kind && name) {
+      const ctxNs = namespace ? ` in namespace "${namespace}"` : '';
+      effectiveQuery = `[Context: User is viewing ${kind} "${name}"${ctxNs} in the OpenShift Console.]\n\n${query}`;
+    }
+
     const requestJSON = {
       attachments: attachments.valueSeq().map(toOLSAttachment),
       // eslint-disable-next-line camelcase
@@ -531,7 +540,7 @@ const Prompt: React.FC<PromptProps> = ({ scrollIntoView }) => {
       // eslint-disable-next-line camelcase
       media_type: 'application/json',
       mode: isTroubleshooting ? 'troubleshooting' : 'ask',
-      query,
+      query: effectiveQuery,
     };
 
     const streamResponse = async () => {
@@ -622,16 +631,39 @@ const Prompt: React.FC<PromptProps> = ({ scrollIntoView }) => {
                   structured_content: structuredContent,
                   tool_meta: toolMeta,
                 } = json.data;
-                const uiResourceUri = toolMeta?.ui?.resourceUri as string | undefined;
-                dispatch(
-                  chatHistoryUpdateTool(chatEntryID, id, {
-                    content,
-                    status,
-                    ...(uiResourceUri && { uiResourceUri }),
-                    ...(serverName && { serverName }),
-                    ...(structuredContent && { structuredContent }),
-                  }),
-                );
+                if (typeof id === 'string' && id.startsWith('status-')) {
+                  dispatch(chatHistoryRemoveTool(chatEntryID, id));
+                } else {
+                  const uiResourceUri = toolMeta?.ui?.resourceUri as string | undefined;
+                  dispatch(
+                    chatHistoryUpdateTool(chatEntryID, id, {
+                      content,
+                      status,
+                      ...(uiResourceUri && { uiResourceUri }),
+                      ...(serverName && { serverName }),
+                      ...(structuredContent && { structuredContent }),
+                    }),
+                  );
+                }
+              } else if (json.event === 'actions') {
+                const raw = json.data?.suggestions;
+                if (Array.isArray(raw) && raw.length > 0) {
+                  const suggestions = raw.map((s: string | { label: string; prompt: string }) =>
+                    typeof s === 'string' ? { label: s, prompt: s } : s,
+                  );
+                  dispatch(
+                    chatHistoryUpdateByID(chatEntryID, {
+                      suggestions,
+                    }),
+                  );
+                }
+              } else if (json.event === 'tool_approval_request') {
+                setPendingApproval({
+                  id: json.data.id,
+                  toolName: json.data.toolName,
+                  toolArgs: json.data.toolArgs || {},
+                  reason: json.data.reason,
+                });
               } else if (json.event === 'error') {
                 dispatchTokens.flush();
                 dispatch(
@@ -806,6 +838,18 @@ const Prompt: React.FC<PromptProps> = ({ scrollIntoView }) => {
         >
           {error}
         </Alert>
+      )}
+
+      {pendingApproval && (
+        <ToolApprovalDialog
+          approvalRequest={pendingApproval}
+          onClose={() => setPendingApproval(null)}
+          onResolved={(approved) => {
+            // eslint-disable-next-line no-console
+            console.log(`Tool approval ${pendingApproval.id}: ${approved ? 'approved' : 'rejected'}`);
+            setPendingApproval(null);
+          }}
+        />
       )}
     </div>
   );

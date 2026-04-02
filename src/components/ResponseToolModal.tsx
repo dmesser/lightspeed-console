@@ -47,7 +47,7 @@ const ToolModal: React.FC = () => {
 
   const { args, content, name, serverName, status, structuredContent, uiResourceUri } =
     tool.toJS() as {
-      args: Record<string, unknown>;
+      args: Record<string, unknown> | string;
       content: string;
       name: string;
       serverName?: string;
@@ -56,13 +56,22 @@ const ToolModal: React.FC = () => {
       uiResourceUri?: string;
     };
 
-  const argsFormatted = Object.entries(args ?? {})
-    .map(([key, value]) => `${key}=${value}`)
-    .join(', ');
+  const isExecCommand = name === 'execute_command';
+  const command =
+    isExecCommand && args && typeof args === 'object' ? String((args as Record<string, unknown>).command ?? '') : '';
+
+  const argsFormatted =
+    typeof args === 'string'
+      ? args
+      : Object.entries(args ?? {})
+          .map(([key, value]) => `${key}=${typeof value === 'string' ? value : JSON.stringify(value)}`)
+          .join(', ');
 
   const structuredContentFormatted = structuredContent
     ? JSON.stringify(structuredContent, null, 2)
     : undefined;
+
+  const modalTitle = isExecCommand && command ? t('Command output') : t('Tool output');
 
   return (
     <Modal
@@ -74,7 +83,7 @@ const ToolModal: React.FC = () => {
           <Icon status={status === 'error' ? 'danger' : 'info'}>
             <InfoCircleIcon />
           </Icon>{' '}
-          {t('Tool output')}
+          {modalTitle}
         </>
       }
     >
@@ -88,20 +97,42 @@ const ToolModal: React.FC = () => {
           {t('Please retry or contact support if the issue persists.')}
         </Alert>
       )}
-      <p>
-        {argsFormatted ? (
-          <Trans>
-            The following output was generated when running{' '}
-            <span className="ols-plugin__code-inline">{{ name }}</span> with arguments{' '}
-            <span className="ols-plugin__code-inline">{{ argsFormatted }}</span>.
-          </Trans>
-        ) : (
-          <Trans>
-            The following output was generated when running{' '}
-            <span className="ols-plugin__code-inline">{{ name }}</span> with no arguments.
-          </Trans>
-        )}
-      </p>
+
+      {isExecCommand && command ? (
+        <>
+          <Title className="ols-plugin__tool-section-title" headingLevel="h4">
+            {t('Command')}
+          </Title>
+          <CodeBlock
+            actions={
+              <>
+                <CodeBlockAction />
+                <CodeBlockAction>
+                  <CopyAction value={command} />
+                </CodeBlockAction>
+              </>
+            }
+            className="ols-plugin__code-block ols-plugin__code-block--attachment"
+          >
+            <CodeBlockCode className="ols-plugin__code-block-code">{command}</CodeBlockCode>
+          </CodeBlock>
+        </>
+      ) : (
+        <p>
+          {argsFormatted ? (
+            <Trans>
+              The following output was generated when running{' '}
+              <span className="ols-plugin__code-inline">{{ name }}</span> with arguments{' '}
+              <span className="ols-plugin__code-inline">{{ argsFormatted }}</span>.
+            </Trans>
+          ) : (
+            <Trans>
+              The following output was generated when running{' '}
+              <span className="ols-plugin__code-inline">{{ name }}</span> with no arguments.
+            </Trans>
+          )}
+        </p>
+      )}
 
       <DescriptionList className="ols-plugin__tool-metadata" isCompact isHorizontal>
         <DescriptionListGroup>
@@ -131,7 +162,7 @@ const ToolModal: React.FC = () => {
       {content ? (
         <>
           <Title className="ols-plugin__tool-section-title" headingLevel="h4">
-            {t('Content')}
+            {t('Output')}
           </Title>
           <CodeBlock
             actions={
@@ -144,7 +175,12 @@ const ToolModal: React.FC = () => {
             }
             className="ols-plugin__code-block ols-plugin__code-block--attachment"
           >
-            <CodeBlockCode className="ols-plugin__code-block-code">{content}</CodeBlockCode>
+            <CodeBlockCode
+              className="ols-plugin__code-block-code"
+              style={{ maxHeight: '400px', overflow: 'auto' }}
+            >
+              {content}
+            </CodeBlockCode>
           </CodeBlock>
         </>
       ) : (
@@ -172,7 +208,10 @@ const ToolModal: React.FC = () => {
             }
             className="ols-plugin__code-block ols-plugin__code-block--attachment"
           >
-            <CodeBlockCode className="ols-plugin__code-block-code">
+            <CodeBlockCode
+              className="ols-plugin__code-block-code"
+              style={{ maxHeight: '400px', overflow: 'auto' }}
+            >
               {structuredContentFormatted}
             </CodeBlockCode>
           </CodeBlock>

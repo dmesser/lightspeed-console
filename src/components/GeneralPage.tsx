@@ -40,7 +40,9 @@ import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import {
   attachmentsClear,
   chatHistoryClear,
+  setAutoSubmit,
   setConversationID,
+  setQuery,
   userFeedbackClose,
   userFeedbackOpen,
   userFeedbackSetSentiment,
@@ -279,6 +281,38 @@ const ChatHistoryEntry = React.memo(({ conversationID, entryIndex }: ChatHistory
                 />
               )}
               {entry.tools && <ResponseTools entryIndex={entryIndex} />}
+              {!entry.isStreaming &&
+                entry.suggestions &&
+                entry.suggestions.length > 0 && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: '8px',
+                      marginTop: '12px',
+                    }}
+                  >
+                    {entry.suggestions.map(
+                      (s: { label: string; prompt: string } | string) => {
+                        const label = typeof s === 'string' ? s : s.label;
+                        const prompt = typeof s === 'string' ? s : s.prompt;
+                        return (
+                          <Button
+                            key={label}
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              dispatch(setQuery(prompt));
+                              dispatch(setAutoSubmit(true));
+                            }}
+                          >
+                            {label}
+                          </Button>
+                        );
+                      },
+                    )}
+                  </div>
+                )}
             </>
           ),
           endContent: feedbackError ? (

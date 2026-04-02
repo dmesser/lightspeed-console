@@ -72,6 +72,13 @@ const reducer = (state: OLSState, action: OLSAction): OLSState => {
       return state.mergeIn(['chatHistory', index], action.payload.entry);
     }
 
+    case ActionType.ChatHistoryRemoveTool: {
+      const index = state
+        .get('chatHistory')
+        .findIndex((entry) => entry.get('id') === action.payload.id);
+      return state.deleteIn(['chatHistory', index, 'tools', action.payload.toolID]);
+    }
+
     case ActionType.ChatHistoryUpdateTool: {
       const index = state
         .get('chatHistory')

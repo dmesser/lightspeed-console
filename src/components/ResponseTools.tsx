@@ -38,9 +38,18 @@ const ToolLabel: React.FC<ToolProps> = ({ entryIndex, toolID }) => {
   const icon =
     isError || isTruncated ? <InfoCircleIcon /> : hasUI ? <ExternalLinkAltIcon /> : <CodeIcon />;
 
+  let displayName = tool.name;
+  if (tool.name === 'execute_command' && tool.args) {
+    const cmd = typeof tool.args === 'object' ? (tool.args as Record<string, unknown>).command : '';
+    if (typeof cmd === 'string' && cmd.length > 0) {
+      const words = cmd.trimStart().split(/\s+/);
+      displayName = words.length <= 2 ? words.join(' ') : `${words[0]} ${words[1]}…`;
+    }
+  }
+
   return (
-    <Label color={color} icon={icon} onClick={onClick} textMaxWidth="16ch">
-      {tool.name}
+    <Label color={color} icon={icon} onClick={onClick} textMaxWidth="20ch">
+      {displayName}
     </Label>
   );
 };

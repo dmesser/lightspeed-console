@@ -56,6 +56,7 @@ type ChatEntryAI = {
   isStreaming: boolean;
   isTruncated: boolean;
   references?: Array<ReferencedDoc>;
+  suggestions?: Array<{ label: string; prompt: string }>;
   text?: string;
   tools?: ImmutableMap<string, Tool>;
   userFeedback?: ImmutableMap<keyof UserFeedback, UserFeedback[keyof UserFeedback]>;
